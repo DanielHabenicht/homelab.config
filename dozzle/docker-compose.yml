@@ -34,6 +34,13 @@ services:
       DOZZLE_AUTH_OIDC_NAME: Pocket ID
     expose:
       - "8080/tcp"
+    # Sablier waits for "healthy" before sending the user on to Dozzle
+    healthcheck:
+      test: ["CMD", "/dozzle", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     volumes:
       - ./data:/data
     security_opt:
@@ -42,6 +49,18 @@ services:
       - traefik_backbone
       - no-internet
     labels:
+      # Sablier: only run Dozzle while it is used (see ../sablier/README.md).
+      # The socket proxy stays always on, it is tiny and Dozzle needs it
+      # to be up before it starts.
+      - "sablier.enable=true"
+      - "sablier.group=dozzle"
+      - "traefik.http.middlewares.dozzle-sablier.plugin.sablier.sablierUrl=http://sablier:10000"
+      - "traefik.http.middlewares.dozzle-sablier.plugin.sablier.group=dozzle"
+      - "traefik.http.middlewares.dozzle-sablier.plugin.sablier.sessionDuration=30m"
+      - "traefik.http.middlewares.dozzle-sablier.plugin.sablier.dynamic.displayName=Dozzle"
+      # Keep the route while the container is stopped (Traefik v3.6+)
+      - "traefik.docker.allownonrunning=true"
+      - "traefik.http.routers.dozzle.middlewares=dozzle-sablier"
       - "traefik.enable=true"
       - "traefik.docker.network=traefik_backbone"
       - "traefik.http.routers.dozzle.rule=Host(`logs.${SUBDOMAIN:-home}.aquiver.de`)"
