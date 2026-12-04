@@ -1,0 +1,62 @@
+# Dozzle: fast real-time log viewer for all containers on this host.
+# See README.md for the Pocket ID client setup.
+services:
+  # Read-only Docker API for Dozzle. Only listing containers, reading logs,
+  # events and system info is allowed, no POST (no start/stop/exec).
+  dozzle-socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    restart: unless-stopped
+    environment:
+      - CONTAINERS=1 # List containers and read their logs
+      - INFO=1 # System information
+      - EVENTS=1 # Container start/stop events (default, explicit here)
+      - POST=0 # Read-only
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - no-internet
+
+  dozzle:
+    image: amir20/dozzle:v11.6.0
+    restart: unless-stopped
+    depends_on:
+      - dozzle-socket-proxy
+    env_file:
+      - .env # DOZZLE_AUTH_OIDC_CLIENT_ID and DOZZLE_AUTH_OIDC_CLIENT_SECRET
+    environment:
+      DOCKER_HOST: tcp://dozzle-socket-proxy:2375
+      DOZZLE_HOSTNAME: home
+      DOZZLE_NO_ANALYTICS: "true"
+      DOZZLE_AUTH_PROVIDER: oidc
+      DOZZLE_AUTH_OIDC_ISSUER: https://auth.${SUBDOMAIN:-home}.aquiver.de
+      DOZZLE_AUTH_OIDC_NAME: Pocket ID
+    expose:
+      - "8080/tcp"
+    volumes:
+      - ./data:/data
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - traefik_backbone
+      - no-internet
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik_backbone"
+      - "traefik.http.routers.dozzle.rule=Host(`logs.${SUBDOMAIN:-home}.aquiver.de`)"
+      - "traefik.http.routers.dozzle.service=dozzle-service@docker"
+      - "traefik.http.services.dozzle-service.loadbalancer.server.port=8080"
+      - "homepage.group=Infrastructure"
+      - "homepage.name=Dozzle"
+      - "homepage.icon=dozzle"
+      - "homepage.href=https://logs.${SUBDOMAIN:-home}.aquiver.de/"
+      - "homepage.description=Container logs"
+
+networks:
+  no-internet:
+    driver: bridge
+    internal: true
+  traefik_backbone:
+    name: traefik_backbone
+    external: true
