@@ -19,6 +19,19 @@ KIOSK_IMMICH_API_KEY=<API key>
 Plus `immich_api_key.secret` (an Immich API key, ignored by git) for the
 folder album creator.
 
+### Kiosk API key permissions
+
+The key in `KIOSK_IMMICH_API_KEY` needs these permissions (kiosk 0.48.1,
+Immich v3.4):
+
+- `asset.read`, `asset.view`, `asset.statistics`
+- `album.read`, `memory.read`, `person.read`, `person.statistics`,
+  `face.read`, `tag.read`, `user.read`, `server.about`
+- For the like and hide buttons in "more info": `asset.update` (like =
+  favorite), `tag.create` and `tag.asset` (hide = tag)
+- Only with `use_original_image`: `asset.download`
+
+
 ## Upgrading the rabi site from pgvecto-rs
 
 The rabi site ran `tensorchord/pgvecto-rs:pg14-v0.2.0`. Immich v3 no longer
