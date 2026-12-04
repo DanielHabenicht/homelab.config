@@ -111,11 +111,11 @@ services:
     networks:
       - no-internet
 
-  # Slideshow for a picture frame on port 3000.
+  # Slideshow for a picture frame on port 3000. Kiosk 0.44+ needs Immich v3.2+.
   # Needs KIOSK_IMMICH_API_KEY in .env and a ./config folder.
   immich-kiosk:
     profiles: [kiosk]
-    image: ghcr.io/damongolding/immich-kiosk:0.39.3
+    image: ghcr.io/damongolding/immich-kiosk:0.48.1
     container_name: immich-kiosk
     restart: unless-stopped
     tty: true
