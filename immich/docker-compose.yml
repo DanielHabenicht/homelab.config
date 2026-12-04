@@ -18,7 +18,10 @@ services:
     volumes:
       - ${UPLOAD_LOCATION}:/usr/src/app/upload
       - /etc/localtime:/etc/localtime:ro
-      - ./opa:/mnt/opa:ro
+      # External library, read-only. Site-specific in .env, e.g. rabi uses
+      # the NFS share: EXTERNAL_LIBRARY=external-images and
+      # EXTERNAL_LIBRARY_PATH=/mnt/external-images
+      - ${EXTERNAL_LIBRARY:-./opa}:${EXTERNAL_LIBRARY_PATH:-/mnt/opa}:ro
     env_file:
       - .env
     depends_on:
@@ -28,13 +31,14 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik_backbone"
-      - "traefik.http.routers.immich.rule=Host(`photos.home.aquiver.de`)"
+      - "traefik.http.routers.immich.rule=Host(`photos.${SUBDOMAIN:-home}.aquiver.de`)"
       - "traefik.http.routers.immich.service=immich-service@docker"
       - "traefik.http.services.immich-service.loadbalancer.server.port=2283"
-      - "homepage.group=Media"
-      - "homepage.name=Immich"
+      - "homepage.group=${HOMEPAGE_GROUP:-Media}"
+      - "homepage.name=${HOMEPAGE_NAME:-Immich}"
       - "homepage.icon=immich"
-      - "homepage.href=https://photos.home.aquiver.de/"
+      - "homepage.href=https://photos.${SUBDOMAIN:-home}.aquiver.de/"
+      - "homepage.description=${HOMEPAGE_DESCRIPTION:-}"
     networks:
       - no-internet
       - traefik_backbone
@@ -75,14 +79,90 @@ services:
       # Uncomment the DB_STORAGE_TYPE: 'HDD' var if your database isn't stored on SSDs
       # DB_STORAGE_TYPE: 'HDD'
     volumes:
+      # A folder, or the named volume pgdata (rabi: DB_DATA_LOCATION=pgdata)
       - ${DB_DATA_LOCATION}:/var/lib/postgresql/data
     shm_size: 128mb
     restart: unless-stopped
     networks:
       - no-internet
 
+  # Optional, enabled per site with COMPOSE_PROFILES in .env (rabi:
+  # COMPOSE_PROFILES=folder-albums,kiosk)
+
+  # Creates albums from the folders of the external library every morning.
+  # Needs an Immich API key in ./immich_api_key.secret (not in git).
+  immich-folder-album-creator:
+    profiles: [folder-albums]
+    container_name: immich_folder_album_creator
+    image: salvoxia/immich-folder-album-creator:latest
+    restart: unless-stopped
+    volumes:
+      - ./immich_api_key.secret:/immich_api_key.secret:ro
+      # mount needed for .albumprops to work
+      - ${EXTERNAL_LIBRARY:-./opa}:${EXTERNAL_LIBRARY_PATH:-/mnt/opa}:ro
+    environment:
+      API_URL: http://immich_server:2283/api
+      API_KEY_FILE: /immich_api_key.secret
+      ROOT_PATH: ${EXTERNAL_LIBRARY_PATH:-/mnt/opa}
+      CRON_EXPRESSION: "0 8 * * *"
+      TZ: Europe/Berlin
+      IGNORE: "$$RECYCLE.BIN"
+      # LOG_LEVEL: DEBUG
+    networks:
+      - no-internet
+
+  # Slideshow for a picture frame on port 3000.
+  # Needs KIOSK_IMMICH_API_KEY in .env and a ./config folder.
+  immich-kiosk:
+    profiles: [kiosk]
+    image: ghcr.io/damongolding/immich-kiosk:0.39.3
+    container_name: immich-kiosk
+    restart: unless-stopped
+    tty: true
+    environment:
+      LANG: "de_DE"
+      TZ: "Europe/Berlin"
+      KIOSK_IMMICH_URL: "http://immich-server:2283"
+      KIOSK_DURATION: 30
+      KIOSK_DISABLE_SCREENSAVER: true
+      KIOSK_USE_GPU: true
+      KIOSK_SHOW_PROGRESS_BAR: true
+      KIOSK_PROGRESS_BAR_POSITION: bottom
+      KIOSK_MEMORIES: true
+      KIOSK_PAST_MEMORY_DAYS: 10
+      KIOSK_TRANSITION: 1
+      KIOSK_SHOW_ALBUM_NAME: true
+      KIOSK_SHOW_IMAGE_DATE: true
+      KIOSK_SHOW_IMAGE_LOCATION: true
+      KIOSK_HIDE_CURSOR: true
+    env_file:
+      - .env
+    ports:
+      - 3000:3000
+    networks:
+      - no-internet
+      - internet
+    volumes:
+      - ./config:/config
+      - ./custom.css:/custom.css:ro
+      # - ./offline-assets:/offline-assets
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+# Volumes that a site doesn't use (see EXTERNAL_LIBRARY and DB_DATA_LOCATION)
+# are not created.
 volumes:
   model-cache:
+  pgdata:
+  external-images:
+    driver_opts:
+      type: "nfs"
+      o: "addr=${PHOTOS_NFS_SERVER:-192.168.100.13},nolock,soft,ro"
+      device: ":${PHOTOS_NFS_PATH:-/volume1/photo}"
 
 networks:
   no-internet:
