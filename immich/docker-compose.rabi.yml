@@ -1,0 +1,107 @@
+# Site "rabi" (photos.rabi.aquiver.de, 192.168.100.x).
+# Loaded on top of docker-compose.yml. In this site's immich/.env set:
+#
+#   SUBDOMAIN=rabi
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.rabi.yml
+#   IMMICH_VERSION=<the v1.x version this site runs>   # see the database warning below
+#
+# Also needed on that machine (not in git): immich_api_key.secret for the
+# folder album creator, an Immich API key for the kiosk (KIOSK_IMMICH_API_KEY
+# in .env) and the kiosk's ./config folder. custom.css is in git.
+
+services:
+  immich-server:
+    volumes: !override
+      - ${UPLOAD_LOCATION}:/usr/src/app/upload
+      - /etc/localtime:/etc/localtime:ro
+      - external-images:/mnt/external-images:ro
+    labels:
+      homepage.group: "Medien"
+      homepage.name: "Bilder"
+      homepage.icon: "sh-immich"
+      homepage.description: "Bildverwaltung"
+
+  database:
+    # WARNING: this site still runs the old pgvecto-rs database. Immich v2 and
+    # later (main is on v3) no longer support it, so IMMICH_VERSION must stay
+    # pinned to this site's v1.x release in .env. Before upgrading, follow the
+    # Immich VectorChord migration: switch to the image in docker-compose.yml
+    # (ghcr.io/immich-app/postgres:14-vectorchord...-pgvectors0.2.0) on a
+    # v1.133+ release first, then delete this image line.
+    image: tensorchord/pgvecto-rs:pg14-v0.2.0@sha256:90724186f0a3517cf6914295b5ab410db9ce23190a2d9d0b9dd6463e3fa298f0
+    env_file:
+      - .env
+    environment: !override
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_DB: ${DB_DATABASE_NAME}
+    volumes: !override
+      - pgdata:/var/lib/postgresql/data
+      - ${DB_DATA_LOCATION}:/mnt/postgres
+    shm_size: !reset null
+
+  immich-folder-album-creator:
+    container_name: immich_folder_album_creator
+    image: salvoxia/immich-folder-album-creator:latest
+    restart: unless-stopped
+    volumes:
+      - ./immich_api_key.secret:/immich_api_key.secret:ro
+      # mount needed for .albumprops to work
+      - external-images:/mnt/external-images:ro
+    environment:
+      API_URL: http://immich_server:2283/api
+      API_KEY_FILE: /immich_api_key.secret
+      ROOT_PATH: /mnt/external-images
+      CRON_EXPRESSION: "0 8 * * *"
+      TZ: Europe/Berlin
+      IGNORE: "$$RECYCLE.BIN"
+      # LOG_LEVEL: DEBUG
+    networks:
+      - no-internet
+
+  immich-kiosk:
+    image: ghcr.io/damongolding/immich-kiosk:0.39.3
+    container_name: immich-kiosk
+    restart: unless-stopped
+    tty: true
+    environment:
+      LANG: "de_DE"
+      TZ: "Europe/Berlin"
+      KIOSK_IMMICH_URL: "http://immich-server:2283"
+      KIOSK_DURATION: 30
+      KIOSK_DISABLE_SCREENSAVER: true
+      KIOSK_USE_GPU: true
+      KIOSK_SHOW_PROGRESS_BAR: true
+      KIOSK_PROGRESS_BAR_POSITION: bottom
+      KIOSK_MEMORIES: true
+      KIOSK_PAST_MEMORY_DAYS: 10
+      KIOSK_TRANSITION: 1
+      KIOSK_SHOW_ALBUM_NAME: true
+      KIOSK_SHOW_IMAGE_DATE: true
+      KIOSK_SHOW_IMAGE_LOCATION: true
+      KIOSK_HIDE_CURSOR: true
+    env_file:
+      - .env
+    ports:
+      - 3000:3000
+    networks:
+      - no-internet
+      - internet
+    volumes:
+      - ./config:/config
+      - ./custom.css:/custom.css:ro
+      # - ./offline-assets:/offline-assets
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  pgdata:
+  external-images:
+    driver_opts:
+      type: "nfs"
+      o: "addr=192.168.100.13,nolock,soft,ro"
+      device: ":/volume1/photo"

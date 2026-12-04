@@ -1,0 +1,10 @@
+# Site "rabi". In this site's ubiquiti/.env set:
+#
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.rabi.yml
+services:
+  unifi-network-application:
+    labels:
+      - "homepage.group=Netzwerk"
+      - "homepage.name=Unifi Network Application"
+      - "homepage.icon=sh-ubiquiti-unifi"
+      - "homepage.href=https://192.168.100.114:8443/"

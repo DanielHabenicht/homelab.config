@@ -2,3 +2,5 @@ library/
 postgres/
 opa/
 *.secret
+# Kiosk config of the rabi site
+config/

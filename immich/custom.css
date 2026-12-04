@@ -1,0 +1,7 @@
+.frame .asset-metadata-container {
+  justify-content: end;
+}
+
+.asset--metadata--theme-fade::before {
+  background-image: unset;
+}
