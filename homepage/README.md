@@ -21,7 +21,14 @@ call is rejected, so the dashboard is empty and the log shows
 
 ## Troubleshooting
 
+`getaddrinfo ENOTFOUND dockerproxy-read` in the log means the socket proxy
+container isn't running, or isn't on homepage's `no-internet` network. Start
+the whole stack from this folder with `docker compose up -d`.
+
 ```
+docker compose ps -a
+docker compose logs dockerproxy-read --tail 30
+docker inspect homepage --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}'
 docker logs homepage 2>&1 | grep -iE "host validation|docker|labels" | tail -20
 docker exec homepage wget -qO- http://dockerproxy-read:2375/containers/json | head -c 300
 docker ps --filter label=homepage.group --format '{{.Names}}'
