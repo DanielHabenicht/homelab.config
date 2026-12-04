@@ -27,7 +27,7 @@ services:
       - .env # DOZZLE_AUTH_OIDC_CLIENT_ID and DOZZLE_AUTH_OIDC_CLIENT_SECRET
     environment:
       DOCKER_HOST: tcp://dozzle-socket-proxy:2375
-      DOZZLE_HOSTNAME: home
+      DOZZLE_HOSTNAME: ${SUBDOMAIN:-home}
       DOZZLE_NO_ANALYTICS: "true"
       DOZZLE_AUTH_PROVIDER: oidc
       DOZZLE_AUTH_OIDC_ISSUER: https://auth.${SUBDOMAIN:-home}.aquiver.de
