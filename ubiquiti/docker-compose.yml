@@ -63,6 +63,12 @@ services:
       - target: 5514 #optional
         published: "5514"
         protocol: udp
+    labels:
+      # Link on the dashboard: set UNIFI_URL in .env (rabi: https://192.168.100.114:8443/)
+      - "homepage.group=${HOMEPAGE_GROUP:-Network}"
+      - "homepage.name=Unifi Network Application"
+      - "homepage.icon=sh-ubiquiti-unifi"
+      - "homepage.href=${UNIFI_URL:-}"
     restart: unless-stopped
     volumes:
       - ./unifi-network-application:/config

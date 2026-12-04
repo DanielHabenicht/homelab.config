@@ -39,7 +39,9 @@ entryPoints:
         domains:
           - main: aquiver.de
             sans:
+              # One certificate for every site, add a line per site
               - "*.home.aquiver.de"
+              - "*.rabi.aquiver.de"
         certResolver: wildcard-godaddy
 
 

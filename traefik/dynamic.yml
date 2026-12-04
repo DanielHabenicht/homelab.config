@@ -1,15 +1,34 @@
-# DNS
+# Go template, rendered by Traefik with the container's environment (.env).
+# Routes to devices outside Docker, per site:
+#   SUBDOMAIN           home (default) or rabi
+#   DNS_SERVER_URL      default: the home site's DNS server
+#   HOME_ASSISTANT_URL  routed as home.<SUBDOMAIN>.aquiver.de when set
+#                       (rabi: http://192.168.100.124:8123/)
+{{ $sub := env "SUBDOMAIN" | default "home" }}
 http:
   routers:
+{{- if env "HOME_ASSISTANT_URL" }}
+    home:
+      rule: "Host(`home.{{ $sub }}.aquiver.de`)"
+      service: "home"
+      tls:
+        certResolver: wildcard-godaddy
+{{- end }}
     dns:
       # By default, routers listen to every entry points
-      rule: "Host(`dns.home.aquiver.de`)"
+      rule: "Host(`dns.{{ $sub }}.aquiver.de`)"
       service: "dns"
       tls:
         certResolver: wildcard-godaddy
 
   services:
+{{- if env "HOME_ASSISTANT_URL" }}
+    home:
+      loadBalancer:
+        servers:
+        - url: "{{ env "HOME_ASSISTANT_URL" }}"
+{{- end }}
     dns:
       loadBalancer:
         servers:
-        - url: "http://192.168.178.174:5380/"
+        - url: "{{ env "DNS_SERVER_URL" | default "http://192.168.178.174:5380/" }}"
