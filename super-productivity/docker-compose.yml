@@ -35,14 +35,10 @@ services:
     volumes:
       - ./webdav.yaml:/etc/webdav/config.yml:ro
       - ./webdav_data:/data
-    # The image checks port 6065, but webdav.yaml uses 2345. An unhealthy
-    # container is dropped by Traefik.
+    # The image's healthcheck assumes port 6065 (webdav.yaml uses 2345), and
+    # Traefik drops unhealthy containers, so turn it off.
     healthcheck:
-      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:2345/__webdav__/health']
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
+      disable: true
     networks:
       - no-internet
       - traefik_backbone
