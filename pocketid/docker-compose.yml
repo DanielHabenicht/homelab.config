@@ -1,6 +1,6 @@
 services:
   pocket-id:
-    image: ghcr.io/pocket-id/pocket-id:v2.19.2
+    image: ghcr.io/pocket-id/pocket-id:v3.1.0
     restart: unless-stopped
     env_file: .env
     environment:
@@ -8,6 +8,8 @@ services:
       ANALYTICS_DISABLED: true
     volumes:
       - "./data:/app/data"
+      # v3 keeps the GeoLite database and default profile pictures here; no backup needed
+      - "pocket-id-cache:/app/cache"
     # Optional healthcheck
     healthcheck:
       test: [ "CMD", "/app/pocket-id", "healthcheck" ]
@@ -29,6 +31,9 @@ services:
       - "homepage.name=Pocket ID"
       - "homepage.icon=pocket-id"
       - "homepage.href=https://auth.${SUBDOMAIN:-home}.aquiver.de/"
+
+volumes:
+  pocket-id-cache:
 
 networks:
   no-internet:
