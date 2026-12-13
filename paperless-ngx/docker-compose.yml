@@ -20,7 +20,7 @@ services:
       - no-internet
 
   webserver:
-    image: ghcr.io/paperless-ngx/paperless-ngx:2.20.15
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.0
     restart: unless-stopped
     depends_on:
       - db
@@ -41,16 +41,17 @@ services:
       - ./consume:/usr/src/paperless/consume
     environment:
       PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_DBENGINE: postgresql # required since v3
       PAPERLESS_DBHOST: db
+      PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY:?set PAPERLESS_SECRET_KEY in .env (required since v3)}
       PAPERLESS_TIKA_ENABLED: 1
       PAPERLESS_TIKA_GOTENBERG_ENDPOINT: http://gotenberg:3000
       PAPERLESS_TIKA_ENDPOINT: http://tika:9998
       PAPERLESS_URL: https://documents.${SUBDOMAIN:-home}.aquiver.de
       PAPERLESS_CONSUMER_ENABLE_BARCODES: true # enable search for barcodes
       PAPERLESS_CONSUMER_ENABLE_ASN_BARCODE: true # enable setting ASN by ASN barcodes
-      PAPERLESS_CONSUMER_BARCODE_SCANNER: ZXING # switch from pyzbar to zxing for better recognitio
       PAPERLESS_APPS: "allauth.socialaccount.providers.openid_connect"
-      PAPERLESS_SOCIALACCOUNT_PROVIDERS: '{"openid_connect": {"APPS": [{"provider_id": "pocketid","name": "Pocket ID","client_id": "${OIDC_CLIENT_ID}","secret": "${OIDC_CLIENT_SECRET}","settings": { "server_url": "https://auth.${SUBDOMAIN:-home}.aquiver.de/.well-known/openid-configuration"}}]}}'
+      PAPERLESS_SOCIALACCOUNT_PROVIDERS: '{"openid_connect": {"APPS": [{"provider_id": "pocketid","name": "Pocket ID","client_id": "${OIDC_CLIENT_ID}","secret": "${OIDC_CLIENT_SECRET}","settings": { "server_url": "https://auth.${SUBDOMAIN:-home}.aquiver.de/.well-known/openid-configuration", "token_auth_method": "client_secret_basic"}}]}}'
       PAPERLESS_DISABLE_REGULAR_LOGIN: true
       PAPERLESS_REDIRECT_LOGIN_TO_SSO: true
     labels:
@@ -71,7 +72,7 @@ services:
       - traefik_backbone
 
   gotenberg:
-    image: docker.io/gotenberg/gotenberg:8.24
+    image: docker.io/gotenberg/gotenberg:8.38.1
     restart: unless-stopped
 
     # The gotenberg chromium route is used to convert .eml files. We do not
@@ -79,7 +80,7 @@ services:
     command:
       - "gotenberg"
       - "--chromium-disable-javascript=true"
-      - "--chromium-allow-list=file:///tmp/.*"
+      - "--chromium-allow-list=^file:///tmp/.*"
     networks:
       - no-internet
 
