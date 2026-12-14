@@ -1,7 +1,7 @@
 services:
   # Super Productivity app
   app:
-    image: johannesjo/super-productivity:latest
+    image: johannesjo/super-productivity:v20.3.2
     environment:
       # Pre-configured defaults for easier setup
       WEBDAV_BASE_URL: https://webdav.home.aquiver.de/
