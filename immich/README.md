@@ -86,7 +86,7 @@ Immich is offline during steps 2 to 5.
    the album creator:
    ```
    docker logs immich-kiosk
-   docker exec immich_folder_album_creator /script/immich_auto_album.sh
+   docker exec -e UNATTENDED=1 immich_folder_album_creator /script/immich_auto_album.sh
    ```
    Update the mobile apps, v2 apps don't work with a v4 server.
 7. After a week or so, delete the old database, which is still in the
