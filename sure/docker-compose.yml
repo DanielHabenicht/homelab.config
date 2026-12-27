@@ -1,0 +1,138 @@
+# Sure (community fork of Maybe Finance): personal finance app.
+# Test stack next to Actual Budget, see README.md for setup and for
+# importing the Actual data.
+# Based on compose.example.yml of the pinned release:
+# https://github.com/we-promise/sure/blob/v2026.12.9/compose.example.yml
+
+x-db-env: &db_env
+  POSTGRES_USER: sure
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  POSTGRES_DB: sure_production
+
+x-rails-env: &rails_env
+  <<: *db_env
+  SECRET_KEY_BASE: ${SECRET_KEY_BASE:?set SECRET_KEY_BASE in .env (openssl rand -hex 64)}
+  SELF_HOSTED: "true"
+  # Traefik terminates TLS, the app itself speaks plain HTTP
+  RAILS_FORCE_SSL: "false"
+  RAILS_ASSUME_SSL: "true"
+  APP_DOMAIN: sure.${SUBDOMAIN:-home}.aquiver.de
+  ALLOWED_HOSTS: sure.${SUBDOMAIN:-home}.aquiver.de
+  ALLOWED_ORIGINS: https://sure.${SUBDOMAIN:-home}.aquiver.de
+  DB_HOST: db
+  DB_PORT: 5432
+  REDIS_URL: redis://redis:6379/1
+  # Login with the site's Pocket ID (see README.md for the client setup)
+  OIDC_ISSUER: https://auth.${SUBDOMAIN:-home}.aquiver.de
+  OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+  OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+  OIDC_REDIRECT_URI: https://sure.${SUBDOMAIN:-home}.aquiver.de/auth/openid_connect/callback
+  OIDC_BUTTON_LABEL: Sign in with Pocket ID
+  # Pocket ID can only be linked to accounts that already exist in Sure,
+  # it never creates new ones
+  AUTH_JIT_MODE: link_only
+  # Keep the password login while testing; set to "false" once Pocket ID
+  # is linked (super admins can still use the password then)
+  AUTH_LOCAL_LOGIN_ENABLED: "true"
+  AUTH_LOCAL_ADMIN_OVERRIDE_ENABLED: "true"
+
+services:
+  web:
+    image: ghcr.io/we-promise/sure:2026.12.9
+    restart: unless-stopped
+    volumes:
+      - app-storage:/rails/storage
+    environment:
+      <<: *rails_env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # /up is always allowed, whatever ALLOWED_HOSTS says
+      test: ["CMD", "ruby", "-rnet/http", "-e", "exit Net::HTTP.get_response(URI('http://localhost:3000/up')).is_a?(Net::HTTPSuccess)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik_backbone"
+      - "traefik.http.routers.sure.rule=Host(`sure.${SUBDOMAIN:-home}.aquiver.de`)"
+      - "traefik.http.routers.sure.service=sure-service@docker"
+      - "traefik.http.services.sure-service.loadbalancer.server.port=3000"
+      - "homepage.group=Applications"
+      - "homepage.name=Sure"
+      - "homepage.icon=sure.png"
+      - "homepage.href=https://sure.${SUBDOMAIN:-home}.aquiver.de/"
+      - "homepage.description=Finance (test, next to Actual)"
+    # No internet: Pocket ID is reached through Traefik on traefik_backbone.
+    # Add the `internet` network to web and worker for exchange rates,
+    # stock prices and merchant logos.
+    networks:
+      - no-internet
+      - traefik_backbone
+
+  worker:
+    image: ghcr.io/we-promise/sure:2026.12.9
+    command: bundle exec sidekiq
+    restart: unless-stopped
+    volumes:
+      - app-storage:/rails/storage
+    environment:
+      <<: *rails_env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - no-internet
+
+  db:
+    # Sure 2026.12.9 ships PostgreSQL 16 tools, keep the major version in step
+    # with the release (see "PostgreSQL major version upgrades" in its docs)
+    image: docker.io/library/postgres:16.16
+    restart: unless-stopped
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    environment:
+      <<: *db_env
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - no-internet
+
+  redis:
+    image: docker.io/library/redis:8.12.2
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - no-internet
+
+# Named volumes while this is a test: `docker compose down -v` removes
+# everything again. Not part of ../backup yet, see README.md.
+volumes:
+  app-storage:
+  postgres-data:
+  redis-data:
+
+networks:
+  no-internet:
+    driver: bridge
+    internal: true
+  internet:
+    driver: bridge
+  traefik_backbone:
+    name: traefik_backbone
+    external: true
