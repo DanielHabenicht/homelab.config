@@ -2,7 +2,7 @@ version: "3.9"
 
 services:
   app:
-    image: triliumnext/trilium:v0.103.0
+    image: triliumnext/trilium:v0.109.0
     volumes:
       - ./trilium-data:/home/node/trilium-data
     restart: unless-stopped
