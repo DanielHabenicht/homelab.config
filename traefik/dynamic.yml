@@ -4,6 +4,8 @@
 #   DNS_SERVER_URL      default: the home site's DNS server
 #   HOME_ASSISTANT_URL  routed as home.<SUBDOMAIN>.aquiver.de when set
 #                       (rabi: http://192.168.100.124:8123/)
+#   HOME_ASSISTANT_DOMAIN  extra domain for HOME_ASSISTANT_URL when set
+#                       (home: hass.aquiver.de)
 {{ $sub := env "SUBDOMAIN" | default "home" }}
 http:
   routers:
@@ -13,6 +15,14 @@ http:
       service: "home"
       tls:
         certResolver: wildcard-godaddy
+{{- if env "HOME_ASSISTANT_DOMAIN" }}
+    hass:
+      # Not covered by the wildcards in traefik.yml, gets its own certificate
+      rule: "Host(`{{ env "HOME_ASSISTANT_DOMAIN" }}`)"
+      service: "home"
+      tls:
+        certResolver: wildcard-godaddy
+{{- end }}
 {{- end }}
     dns:
       # By default, routers listen to every entry points
