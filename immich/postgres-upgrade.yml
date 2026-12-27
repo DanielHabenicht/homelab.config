@@ -1,0 +1,7 @@
+# One-time upgrade of the Postgres 14 database to 19, see README.md:
+#   docker compose -f docker-compose.yml -f postgres-upgrade.yml up -d database
+services:
+  database:
+    # Don't use an older build of this tag: it fails on databases that were
+    # once used with pgvecto-rs.
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade@sha256:2f889bba4bae8f4dea738d6211339cd062a9ff59793d8eeafc820e2874c4d5ed
